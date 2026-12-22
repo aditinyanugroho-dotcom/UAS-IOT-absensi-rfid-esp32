@@ -6,6 +6,13 @@
 
 MFRC522 rfid(SS_PIN, RST_PIN);
 
+struct Anggota { String uid; String nama; };
+Anggota daftar[] = {
+  {"AE 91 8D 02", "Budi"},
+  {"59 D9 02 01", "Sari"},
+};
+const int jumlah = sizeof(daftar) / sizeof(daftar[0]);
+
 String bacaUID() {
   String uid = "";
   for (byte i = 0; i < rfid.uid.size; i++) {
@@ -27,7 +34,17 @@ void setup() {
 void loop() {
   if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return;
 
-  Serial.println("UID: " + bacaUID());
+  String uid = bacaUID();
+  String nama = "";
+  for (int i = 0; i < jumlah; i++) {
+    if (daftar[i].uid == uid) nama = daftar[i].nama;
+  }
+
+  if (nama != "") {
+    Serial.println("Halo, " + nama + " - Absen berhasil");
+  } else {
+    Serial.println("Kartu ditolak: " + uid);
+  }
 
   rfid.PICC_HaltA();
   rfid.PCD_StopCrypto1();
