@@ -11,4 +11,4 @@ Project IoT kelompok: absensi pakai kartu RFID, status tampil di dashboard Blynk
 - Relay 2 channel
 
 ## Anggota
-- (isi nama anggota)
+- Aditiya Nugroho
