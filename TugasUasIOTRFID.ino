@@ -1,3 +1,11 @@
+#define BLYNK_TEMPLATE_ID "TMPL6VipsxsjO"
+#define BLYNK_TEMPLATE_NAME "Absensi RFID"
+#define BLYNK_AUTH_TOKEN "PTHLXB005qPO31UCpaeO0RCdHOYnLbL1"
+#define BLYNK_PRINT Serial
+
+#include <WiFi.h>
+#include <BlynkSimpleEsp32.h>
+
 #include <SPI.h>
 #include <MFRC522.h>
 #include <Wire.h>
@@ -9,6 +17,12 @@
 #define BUZZER   25
 #define RELAY    26
 
+char ssid[] = "NOTE 40S";
+char pass[] = "123456789";
+
+bool sudahAbsen[20] = {false};
+int jumlahHadir = 0;
+
 // ====== PENGATURAN ======
 // 1 = buzzer aktif, nyala saat pin LOW  (modul biru)
 // 2 = buzzer aktif, nyala saat pin HIGH (buzzer 2 kaki)
@@ -17,10 +31,10 @@
 
 const bool RELAY_AKTIF_LOW = true;
 
-const int DITERIMA_DURASI    = 500;  // ms, satu bunyi panjang
-const int DITOLAK_DURASI     = 200;  // ms tiap bunyi
-const int DITOLAK_JEDA       = 120;  // ms jeda antar bunyi
-const int JEDA_SEBELUM_RELAY = 300;  // ms
+const int DITERIMA_DURASI    = 500;
+const int DITOLAK_DURASI     = 200;
+const int DITOLAK_JEDA       = 120;
+const int JEDA_SEBELUM_RELAY = 300;
 
 MFRC522 rfid(SS_PIN, RST_PIN);
 LiquidCrystal_I2C lcd(0x27, 16, 2);
@@ -80,11 +94,11 @@ void bip(int ms, int frekuensi) {
   buzzerOff();
 }
 
-void bunyiDiterima() {          // satu bunyi panjang
+void bunyiDiterima() {
   bip(DITERIMA_DURASI, 2500);
 }
 
-void bunyiDitolak() {           // tit-tit-tit
+void bunyiDitolak() {
   for (int i = 0; i < 3; i++) {
     bip(DITOLAK_DURASI, 800);
     if (i < 2) delay(DITOLAK_JEDA);
@@ -127,27 +141,46 @@ void setup() {
 
   lcd.init();
   lcd.backlight();
+  lcd.print("Konek WiFi...");
 
-  bip(200, 2000);   // tes buzzer sekali pas nyala
+  bip(200, 2000);
+
+  Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
+
   tampilSiap();
 }
 
 void loop() {
+  Blynk.run();
+
   if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return;
 
   String uid = bacaUID();
   Serial.println("UID: " + uid);
 
   String nama = "";
+  int idx = -1;
   for (int i = 0; i < jumlah; i++) {
-    if (daftar[i].uid == uid) nama = daftar[i].nama;
+    if (daftar[i].uid == uid) {
+      nama = daftar[i].nama;
+      idx = i;
+    }
   }
 
   lcd.clear();
   if (nama != "") {
+    if (!sudahAbsen[idx]) {
+      sudahAbsen[idx] = true;
+      jumlahHadir++;
+    }
+
     lcd.print("Halo, " + nama);
     lcd.setCursor(0, 1);
     lcd.print("Absen berhasil");
+
+    Blynk.virtualWrite(V0, nama);
+    Blynk.virtualWrite(V1, jumlahHadir);
+    Blynk.virtualWrite(V2, "Diterima");
 
     bunyiDiterima();
     delay(JEDA_SEBELUM_RELAY);
@@ -158,6 +191,9 @@ void loop() {
     lcd.print("Kartu ditolak");
     lcd.setCursor(0, 1);
     lcd.print(uid);
+
+    Blynk.virtualWrite(V0, "Tidak dikenal");
+    Blynk.virtualWrite(V2, "Ditolak");
 
     bunyiDitolak();
   }
